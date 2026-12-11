@@ -1,0 +1,308 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Dashboard Monitoring Aeroponik — Suhu, RH &amp; Intensitas Cahaya</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <!-- HEADER -->
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M11 20A7 7 0 0 1 9.8 6.1C15.5 5 17 4.48 19 2c1 2 2 4.18 2 8 0 5.5-4.78 10-10 10Z" />
+            <path d="M2 21c0-3 1.85-5.36 5.08-6C9.5 14.52 12 13 13 12" />
+          </svg>
+        </div>
+        <div>
+          <h1>Monitoring Aeroponik</h1>
+          <p class="subtitle">Sensor DHT22 (Suhu &amp; RH) &amp; LDR 12-bit (ESP32 &rarr; Firebase RTDB)</p>
+        </div>
+      </div>
+
+      <div class="topbar-actions">
+        <div id="connectionBadge" class="status-pill status-demo" title="Status koneksi sumber data">
+          <span class="pulse-dot"></span>
+          <span id="connectionText">Mode Demo (Simulasi)</span>
+        </div>
+
+        <button id="toggleModeBtn" class="btn btn-secondary" type="button" title="Beralih antara Demo dan Firebase">
+          Simulasi: Aktif
+        </button>
+
+        <button id="openConfigBtn" class="btn btn-primary" type="button">
+          Pengaturan Firebase
+        </button>
+      </div>
+    </header>
+
+    <!-- INFO BANNER -->
+    <section id="demoBanner" class="info-banner">
+      <div>
+        <strong>Mode Demo Aktif:</strong> Data di bawah sedang disimulasikan otomatis setiap 3 detik agar Anda dapat melihat tampilan dashboard. Klik <strong>Pengaturan Firebase</strong> atau edit <code>firebase-config.js</code> untuk menghubungkan ke Firebase Realtime Database Anda.
+      </div>
+      <button id="dismissBannerBtn" class="btn-icon" type="button" aria-label="Tutup pemberitahuan">&times;</button>
+    </section>
+
+    <!-- KARTU METRIK UTAMA -->
+    <section class="kpi-grid" aria-label="Pembacaan sensor terkini">
+      <!-- SUHU -->
+      <article class="kpi-card kpi-temp">
+        <div class="kpi-header">
+          <div class="kpi-title-group">
+            <span class="kpi-icon temp-bg" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <path d="M14 14.76V3.5a2.5 2.5 0 0 0-5 0v11.26a4.5 4.5 0 1 0 5 0z" />
+              </svg>
+            </span>
+            <div>
+              <h2>Suhu Udara</h2>
+              <span class="sensor-tag">DHT22 &bull; Pin 4</span>
+            </div>
+          </div>
+          <span id="tempStatus" class="badge badge-ok">Optimal</span>
+        </div>
+
+        <div class="kpi-value-row">
+          <span id="tempValue" class="kpi-value">--.-</span>
+          <span class="kpi-unit">&deg;C</span>
+        </div>
+
+        <div class="gauge-track" aria-hidden="true">
+          <div id="tempBar" class="gauge-fill temp-fill" style="width: 0%"></div>
+        </div>
+
+        <div class="kpi-meta">
+          <span>Target: <strong>20 &ndash; 28 &deg;C</strong></span>
+          <span>Min/Max: <strong id="tempMinMax">-- / --</strong></span>
+        </div>
+      </article>
+
+      <!-- KELEMBAPAN / RH -->
+      <article class="kpi-card kpi-rh">
+        <div class="kpi-header">
+          <div class="kpi-title-group">
+            <span class="kpi-icon rh-bg" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <path d="M12 2.69l5.66 5.66a8 8 0 1 1-11.31 0z" />
+              </svg>
+            </span>
+            <div>
+              <h2>Kelembapan (RH)</h2>
+              <span class="sensor-tag">DHT22 &bull; Pin 4</span>
+            </div>
+          </div>
+          <span id="rhStatus" class="badge badge-ok">Optimal</span>
+        </div>
+
+        <div class="kpi-value-row">
+          <span id="rhValue" class="kpi-value">--.-</span>
+          <span class="kpi-unit">%</span>
+        </div>
+
+        <div class="gauge-track" aria-hidden="true">
+          <div id="rhBar" class="gauge-fill rh-fill" style="width: 0%"></div>
+        </div>
+
+        <div class="kpi-meta">
+          <span>Target: <strong>60 &ndash; 80 %</strong></span>
+          <span>Min/Max: <strong id="rhMinMax">-- / --</strong></span>
+        </div>
+      </article>
+
+      <!-- INTENSITAS CAHAYA -->
+      <article class="kpi-card kpi-light">
+        <div class="kpi-header">
+          <div class="kpi-title-group">
+            <span class="kpi-icon light-bg" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <circle cx="12" cy="12" r="4" />
+                <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41" />
+              </svg>
+            </span>
+            <div>
+              <h2>Intensitas Cahaya</h2>
+              <span class="sensor-tag">LDR 12-bit &bull; Pin 34</span>
+            </div>
+          </div>
+          <span id="lightStatus" class="badge badge-ok">Terang</span>
+        </div>
+
+        <div class="kpi-value-row">
+          <span id="lightValue" class="kpi-value">----</span>
+          <span class="kpi-unit">ADC</span>
+          <span id="lightPercent" class="kpi-subvalue">(--%)</span>
+        </div>
+
+        <div class="gauge-track" aria-hidden="true">
+          <div id="lightBar" class="gauge-fill light-fill" style="width: 0%"></div>
+        </div>
+
+        <div class="kpi-meta">
+          <span>Skala: <strong>0 &ndash; 4095 ADC</strong></span>
+          <span>Min/Max: <strong id="lightMinMax">-- / --</strong></span>
+        </div>
+      </article>
+    </section>
+
+    <!-- STATUS SYSTEM BAR -->
+    <section class="meta-strip">
+      <div class="meta-item">
+        <span class="meta-label">Pembaruan Terakhir</span>
+        <strong id="lastUpdated">Menunggu data...</strong>
+      </div>
+      <div class="meta-item">
+        <span class="meta-label">Total Data Tersimpan</span>
+        <strong id="totalRecords">0</strong>
+      </div>
+      <div class="meta-item">
+        <span class="meta-label">Interval Pengiriman ESP32</span>
+        <strong>5 menit (Firebase) | 10 detik (SD)</strong>
+      </div>
+      <div class="meta-item">
+        <span class="meta-label">Rata-rata Sesi Ini</span>
+        <strong id="sessionAverages">T: -- &deg;C | RH: -- % | Cahaya: --</strong>
+      </div>
+    </section>
+
+    <!-- GRAFIK TIME SERIES -->
+    <section class="charts-section">
+      <div class="panel chart-panel">
+        <div class="panel-header">
+          <div>
+            <h3>Grafik Tren Real-Time</h3>
+            <p class="panel-desc">Menampilkan hingga 30 pembacaan terbaru untuk Suhu (&deg;C), RH (%), dan Intensitas Cahaya (ADC)</p>
+          </div>
+          <div class="chart-tabs" role="tablist" aria-label="Pilih grafik sensor">
+            <button class="tab-btn active" data-chart="all" type="button">Semua</button>
+            <button class="tab-btn" data-chart="suhu" type="button">Suhu (&deg;C)</button>
+            <button class="tab-btn" data-chart="kelembapan" type="button">RH (%)</button>
+            <button class="tab-btn" data-chart="cahaya" type="button">Cahaya (ADC)</button>
+          </div>
+        </div>
+
+        <div class="chart-legend" id="chartLegend">
+          <span class="legend-item"><i class="dot dot-temp"></i> Suhu (&deg;C)</span>
+          <span class="legend-item"><i class="dot dot-rh"></i> Kelembapan RH (%)</span>
+          <span class="legend-item"><i class="dot dot-light"></i> Cahaya (% dari 4095 ADC)</span>
+        </div>
+
+        <div class="chart-wrapper">
+          <canvas id="sensorChart" height="290"></canvas>
+          <div id="chartTooltip" class="chart-tooltip hidden"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TABEL RIWAYAT & EXPORT CSV -->
+    <section class="panel table-panel">
+      <div class="panel-header">
+        <div>
+          <h3>Riwayat Data Sensor</h3>
+          <p class="panel-desc">Format kolom disesuaikan dengan file <code>/monitoring.csv</code> pada microSD ESP32</p>
+        </div>
+        <div class="table-actions">
+          <select id="csvDelimiter" class="select-input" aria-label="Pemisah kolom CSV">
+            <option value=";" selected>Pemisah: ; (Titik Koma / Excel)</option>
+            <option value=",">Pemisah: , (Koma)</option>
+            <option value=":">Pemisah: : (Titik Dua)</option>
+          </select>
+          <button id="exportCsvBtn" class="btn btn-secondary" type="button">Unduh CSV</button>
+          <button id="clearLocalBtn" class="btn btn-ghost" type="button">Bersihkan Tampilan</button>
+        </div>
+      </div>
+
+      <div class="table-scroll">
+        <table>
+          <thead>
+            <tr>
+              <th>No</th>
+              <th>Waktu</th>
+              <th>Suhu (&deg;C)</th>
+              <th>Kelembapan / RH (%)</th>
+              <th>Cahaya (ADC)</th>
+              <th>Cahaya (%)</th>
+              <th>Kondisi</th>
+            </tr>
+          </thead>
+          <tbody id="historyTableBody">
+            <tr>
+              <td colspan="7" class="empty-cell">Belum ada data yang diterima.</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+  </div>
+
+  <!-- MODAL PENGATURAN FIREBASE -->
+  <div id="configModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h3 id="modalTitle">Pengaturan Firebase Realtime Database</h3>
+        <button id="closeModalBtn" class="btn-icon" type="button" aria-label="Tutup modal">&times;</button>
+      </div>
+      <form id="firebaseConfigForm" class="modal-body">
+        <p class="modal-hint">
+          Masukkan konfigurasi Web App dari <strong>Firebase Console &rarr; Project Settings</strong>. Untuk pengujian cepat tanpa autentikasi, cukup isi <strong>Database URL</strong> (dan <code>apiKey</code> / <code>projectId</code> jika diperlukan).
+        </p>
+
+        <label class="field">
+          <span>Database URL <span class="required">*</span></span>
+          <input id="cfgDatabaseURL" type="url" placeholder="https://nama-project-default-rtdb.asia-southeast1.firebasedatabase.app" required />
+        </label>
+
+        <div class="field-grid">
+          <label class="field">
+            <span>API Key</span>
+            <input id="cfgApiKey" type="text" placeholder="AIzaSy..." />
+          </label>
+          <label class="field">
+            <span>Project ID</span>
+            <input id="cfgProjectId" type="text" placeholder="nama-project" />
+          </label>
+        </div>
+
+        <div class="field-grid">
+          <label class="field">
+            <span>Auth Domain</span>
+            <input id="cfgAuthDomain" type="text" placeholder="nama-project.firebaseapp.com" />
+          </label>
+          <label class="field">
+            <span>App ID</span>
+            <input id="cfgAppId" type="text" placeholder="1:123456:web:abcdef" />
+          </label>
+        </div>
+
+        <div class="field-grid">
+          <label class="field">
+            <span>Path Data Terkini</span>
+            <input id="cfgLatestPath" type="text" value="aeroponik/terkini" />
+          </label>
+          <label class="field">
+            <span>Path Riwayat</span>
+            <input id="cfgHistoryPath" type="text" value="aeroponik/riwayat" />
+          </label>
+        </div>
+
+        <div class="modal-footer">
+          <button id="resetConfigBtn" class="btn btn-ghost" type="button">Reset ke Demo</button>
+          <div class="modal-footer-right">
+            <button id="cancelModalBtn" class="btn btn-secondary" type="button">Batal</button>
+            <button class="btn btn-primary" type="submit">Simpan &amp; Hubungkan</button>
+          </div>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <script src="firebase-config.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
