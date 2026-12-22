@@ -15,7 +15,8 @@ const THRESHOLDS = {
   tempMax: 28,
   rhMin: 60,
   rhMax: 80,
-  ldrMax: 4095
+  luxMin: 300,
+  luxMax: 2000
 };
 
 const state = {
@@ -28,7 +29,7 @@ const state = {
   simState: {
     suhu: 25.2,
     kelembapan: 71.4,
-    cahaya: 2650
+    cahaya: 780.5
   }
 };
 
@@ -52,7 +53,6 @@ const el = {
   rhMinMax: document.getElementById("rhMinMax"),
 
   lightValue: document.getElementById("lightValue"),
-  lightPercent: document.getElementById("lightPercent"),
   lightStatus: document.getElementById("lightStatus"),
   lightBar: document.getElementById("lightBar"),
   lightMinMax: document.getElementById("lightMinMax"),
@@ -149,7 +149,7 @@ function normalizeRecord(raw, fallbackKey) {
     id: String(fallbackKey ?? ts),
     suhu: Number(suhu.toFixed(1)),
     kelembapan: Number(kelembapan.toFixed(1)),
-    cahaya: Math.max(0, Math.min(THRESHOLDS.ldrMax, Math.round(cahaya))),
+    cahaya: Math.max(0, Number(cahaya.toFixed(1))),
     timestamp: ts
   };
 }
@@ -170,11 +170,10 @@ function getRhBadge(val) {
   return { text: "Optimal", cls: "badge-ok" };
 }
 
-function getLightBadge(adc) {
-  const pct = (adc / THRESHOLDS.ldrMax) * 100;
-  if (pct < 20) return { text: "Gelap", cls: "badge-warn" };
-  if (pct < 50) return { text: "Redup", cls: "badge-warn" };
-  if (pct < 85) return { text: "Terang", cls: "badge-ok" };
+function getLightBadge(lux) {
+  if (lux < 50) return { text: "Gelap", cls: "badge-warn" };
+  if (lux < THRESHOLDS.luxMin) return { text: "Redup", cls: "badge-warn" };
+  if (lux <= THRESHOLDS.luxMax) return { text: "Optimal", cls: "badge-ok" };
   return { text: "Sangat Terang", cls: "badge-ok" };
 }
 
@@ -218,8 +217,7 @@ function renderDashboard() {
   if (records.length === 0) {
     el.tempValue.textContent = "--.-";
     el.rhValue.textContent = "--.-";
-    el.lightValue.textContent = "----";
-    el.lightPercent.textContent = "(--%)";
+    el.lightValue.textContent = "--.-";
     el.tempBar.style.width = "0%";
     el.rhBar.style.width = "0%";
     el.lightBar.style.width = "0%";
@@ -234,13 +232,12 @@ function renderDashboard() {
   }
 
   const latest = records[records.length - 1];
-  const lightPct = Math.round((latest.cahaya / THRESHOLDS.ldrMax) * 100);
+  const lightPct = (latest.cahaya / THRESHOLDS.luxMax) * 100;
 
   // KPI utama
   el.tempValue.textContent = latest.suhu.toFixed(1);
   el.rhValue.textContent = latest.kelembapan.toFixed(1);
-  el.lightValue.textContent = String(latest.cahaya);
-  el.lightPercent.textContent = `(${lightPct}%)`;
+  el.lightValue.textContent = latest.cahaya.toFixed(1);
 
   setBadge(el.tempStatus, getTempBadge(latest.suhu));
   setBadge(el.rhStatus, getRhBadge(latest.kelembapan));
@@ -259,10 +256,10 @@ function renderDashboard() {
 
   el.tempMinMax.textContent = `${Math.min(...temps).toFixed(1)} / ${Math.max(...temps).toFixed(1)} °C`;
   el.rhMinMax.textContent = `${Math.min(...rhs).toFixed(1)} / ${Math.max(...rhs).toFixed(1)} %`;
-  el.lightMinMax.textContent = `${Math.min(...lights)} / ${Math.max(...lights)}`;
+  el.lightMinMax.textContent = `${Math.min(...lights).toFixed(1)} / ${Math.max(...lights).toFixed(1)} lux`;
 
   el.lastUpdated.textContent = formatDateTime(latest.timestamp);
-  el.sessionAverages.textContent = `T: ${avg(temps).toFixed(1)} °C | RH: ${avg(rhs).toFixed(1)} % | Cahaya: ${Math.round(avg(lights))} ADC`;
+  el.sessionAverages.textContent = `T: ${avg(temps).toFixed(1)} °C | RH: ${avg(rhs).toFixed(1)} % | Cahaya: ${avg(lights).toFixed(1)} lux`;
 
   renderTable();
   renderChart();
@@ -271,13 +268,12 @@ function renderDashboard() {
 function renderTable() {
   const rows = state.records.slice(-MAX_TABLE_ROWS).reverse();
   if (rows.length === 0) {
-    el.historyTableBody.innerHTML = `<tr><td colspan="7" class="empty-cell">Belum ada data yang diterima.</td></tr>`;
+    el.historyTableBody.innerHTML = `<tr><td colspan="6" class="empty-cell">Belum ada data yang diterima.</td></tr>`;
     return;
   }
 
   el.historyTableBody.innerHTML = rows
     .map((r, index) => {
-      const pct = Math.round((r.cahaya / THRESHOLDS.ldrMax) * 100);
       const tOk = r.suhu >= THRESHOLDS.tempMin && r.suhu <= THRESHOLDS.tempMax;
       const rhOk = r.kelembapan >= THRESHOLDS.rhMin && r.kelembapan <= THRESHOLDS.rhMax;
       const condBadge =
@@ -291,8 +287,7 @@ function renderTable() {
           <td>${formatTime(r.timestamp)}</td>
           <td><strong>${r.suhu.toFixed(1)}</strong></td>
           <td><strong>${r.kelembapan.toFixed(1)}</strong></td>
-          <td><code>${r.cahaya}</code></td>
-          <td>${pct}%</td>
+          <td><code>${r.cahaya.toFixed(1)}</code></td>
           <td>${condBadge}</td>
         </tr>
       `;
@@ -323,7 +318,7 @@ function renderChart() {
   ctx.clearRect(0, 0, width, height);
 
   const data = state.records.slice(-MAX_CHART_POINTS);
-  const pad = { top: 20, right: 20, bottom: 34, left: 48 };
+  const pad = { top: 20, right: 20, bottom: 34, left: state.activeChart === "cahaya" ? 60 : 48 };
   const plotW = width - pad.left - pad.right;
   const plotH = height - pad.top - pad.bottom;
 
@@ -350,8 +345,9 @@ function renderChart() {
     unitLabel = "%";
   } else if (state.activeChart === "cahaya") {
     yMin = 0;
-    yMax = 4095;
-    unitLabel = " ADC";
+    const maxLux = Math.max(...data.map((d) => d.cahaya), 500);
+    yMax = Math.ceil(maxLux / 500) * 500;
+    unitLabel = " lx";
   }
 
   // Grid & label sumbu Y
@@ -407,7 +403,7 @@ function renderChart() {
     seriesList.push({
       color: "#ca8a04",
       values: data.map((d) =>
-        state.activeChart === "cahaya" ? d.cahaya : (d.cahaya / THRESHOLDS.ldrMax) * 100
+        state.activeChart === "cahaya" ? d.cahaya : (d.cahaya / THRESHOLDS.luxMax) * 100
       )
     });
   }
@@ -468,12 +464,11 @@ function setupChartTooltip() {
     }
 
     const r = closest.record;
-    const pct = Math.round((r.cahaya / THRESHOLDS.ldrMax) * 100);
     el.chartTooltip.innerHTML = `
       <div><strong>${formatTime(r.timestamp)}</strong></div>
       <div>Suhu: ${r.suhu.toFixed(1)} &deg;C</div>
       <div>RH: ${r.kelembapan.toFixed(1)} %</div>
-      <div>Cahaya: ${r.cahaya} ADC (${pct}%)</div>
+      <div>Cahaya: ${r.cahaya.toFixed(1)} lux</div>
     `;
     el.chartTooltip.classList.remove("hidden");
 
@@ -495,13 +490,13 @@ function generateNextDemoPoint(timestamp = Date.now()) {
   const s = state.simState;
   s.suhu = Math.max(19.5, Math.min(31.0, s.suhu + (Math.random() - 0.48) * 0.6));
   s.kelembapan = Math.max(52.0, Math.min(86.0, s.kelembapan + (Math.random() - 0.5) * 1.8));
-  s.cahaya = Math.max(400, Math.min(3950, s.cahaya + (Math.random() - 0.5) * 260));
+  s.cahaya = Math.max(80, Math.min(1850, s.cahaya + (Math.random() - 0.5) * 140));
 
   return {
     id: `demo-${timestamp}`,
     suhu: Number(s.suhu.toFixed(1)),
     kelembapan: Number(s.kelembapan.toFixed(1)),
-    cahaya: Math.round(s.cahaya),
+    cahaya: Number(s.cahaya.toFixed(1)),
     timestamp
   };
 }
@@ -688,21 +683,19 @@ function exportCsv() {
   }
 
   const sep = (el.csvDelimiter && el.csvDelimiter.value) || ";";
-  const headers = ["No", "Tanggal", "Waktu", "Suhu (C)", "Kelembapan (%)", "Cahaya (ADC)", "Cahaya (%)"];
+  const headers = ["No", "Tanggal", "Waktu", "Suhu (C)", "Kelembapan (%)", "Cahaya (lux)"];
   const headerLine = headers.join(sep);
 
   const lines = state.records
     .map((r, index) => {
       const { tanggal, jam } = formatCsvTimestamp(r.timestamp);
-      const pct = Math.round((r.cahaya / THRESHOLDS.ldrMax) * 100);
       return [
         index + 1,
         tanggal,
         jam,
         r.suhu.toFixed(1),
         r.kelembapan.toFixed(1),
-        r.cahaya,
-        pct
+        r.cahaya.toFixed(1)
       ].join(sep);
     })
     .join("\r\n");

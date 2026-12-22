@@ -22,7 +22,7 @@
         </div>
         <div>
           <h1>Monitoring Aeroponik</h1>
-          <p class="subtitle">Sensor DHT22 (Suhu &amp; RH) &amp; LDR 12-bit (ESP32 &rarr; Firebase RTDB)</p>
+          <p class="subtitle">Sensor DHT22 (Suhu &amp; RH) &amp; LDR dalam Lux (ESP32 &rarr; Firebase RTDB)</p>
         </div>
       </div>
 
@@ -128,16 +128,15 @@
             </span>
             <div>
               <h2>Intensitas Cahaya</h2>
-              <span class="sensor-tag">LDR 12-bit &bull; Pin 34</span>
+              <span class="sensor-tag">LDR (Estimasi Lux) &bull; Pin 34</span>
             </div>
           </div>
           <span id="lightStatus" class="badge badge-ok">Terang</span>
         </div>
 
         <div class="kpi-value-row">
-          <span id="lightValue" class="kpi-value">----</span>
-          <span class="kpi-unit">ADC</span>
-          <span id="lightPercent" class="kpi-subvalue">(--%)</span>
+          <span id="lightValue" class="kpi-value">--.-</span>
+          <span class="kpi-unit">lux</span>
         </div>
 
         <div class="gauge-track" aria-hidden="true">
@@ -145,7 +144,7 @@
         </div>
 
         <div class="kpi-meta">
-          <span>Skala: <strong>0 &ndash; 4095 ADC</strong></span>
+          <span>Target: <strong>300 &ndash; 2.000 lux</strong></span>
           <span>Min/Max: <strong id="lightMinMax">-- / --</strong></span>
         </div>
       </article>
@@ -163,7 +162,7 @@
       </div>
       <div class="meta-item">
         <span class="meta-label">Interval Pengiriman ESP32</span>
-        <strong>5 menit (Firebase) | 10 detik (SD)</strong>
+        <strong>5 menit (SD + Firebase)</strong>
       </div>
       <div class="meta-item">
         <span class="meta-label">Rata-rata Sesi Ini</span>
@@ -177,20 +176,20 @@
         <div class="panel-header">
           <div>
             <h3>Grafik Tren Real-Time</h3>
-            <p class="panel-desc">Menampilkan hingga 30 pembacaan terbaru untuk Suhu (&deg;C), RH (%), dan Intensitas Cahaya (ADC)</p>
+            <p class="panel-desc">Menampilkan hingga 30 pembacaan terbaru untuk Suhu (&deg;C), RH (%), dan Intensitas Cahaya (lux)</p>
           </div>
           <div class="chart-tabs" role="tablist" aria-label="Pilih grafik sensor">
             <button class="tab-btn active" data-chart="all" type="button">Semua</button>
             <button class="tab-btn" data-chart="suhu" type="button">Suhu (&deg;C)</button>
             <button class="tab-btn" data-chart="kelembapan" type="button">RH (%)</button>
-            <button class="tab-btn" data-chart="cahaya" type="button">Cahaya (ADC)</button>
+            <button class="tab-btn" data-chart="cahaya" type="button">Cahaya (lux)</button>
           </div>
         </div>
 
         <div class="chart-legend" id="chartLegend">
           <span class="legend-item"><i class="dot dot-temp"></i> Suhu (&deg;C)</span>
           <span class="legend-item"><i class="dot dot-rh"></i> Kelembapan RH (%)</span>
-          <span class="legend-item"><i class="dot dot-light"></i> Cahaya (% dari 4095 ADC)</span>
+          <span class="legend-item"><i class="dot dot-light"></i> Cahaya (skala % dari 2.000 lux)</span>
         </div>
 
         <div class="chart-wrapper">
@@ -205,7 +204,7 @@
       <div class="panel-header">
         <div>
           <h3>Riwayat Data Sensor</h3>
-          <p class="panel-desc">Format kolom disesuaikan dengan file <code>/monitoring.csv</code> pada microSD ESP32</p>
+          <p class="panel-desc">Format kolom disesuaikan dengan file <code>/monitoring.csv</code> pada microSD ESP32 (satuan lux)</p>
         </div>
         <div class="table-actions">
           <select id="csvDelimiter" class="select-input" aria-label="Pemisah kolom CSV">
@@ -226,14 +225,13 @@
               <th>Waktu</th>
               <th>Suhu (&deg;C)</th>
               <th>Kelembapan / RH (%)</th>
-              <th>Cahaya (ADC)</th>
-              <th>Cahaya (%)</th>
+              <th>Cahaya (lux)</th>
               <th>Kondisi</th>
             </tr>
           </thead>
           <tbody id="historyTableBody">
             <tr>
-              <td colspan="7" class="empty-cell">Belum ada data yang diterima.</td>
+              <td colspan="6" class="empty-cell">Belum ada data yang diterima.</td>
             </tr>
           </tbody>
         </table>
