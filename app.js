@@ -318,7 +318,9 @@ function renderChart() {
   ctx.clearRect(0, 0, width, height);
 
   const data = state.records.slice(-MAX_CHART_POINTS);
-  const pad = { top: 20, right: 20, bottom: 34, left: state.activeChart === "cahaya" ? 60 : 48 };
+  const maxLuxInChart = Math.max(...data.map((d) => d.cahaya), 500);
+  const leftPad = state.activeChart === "cahaya" ? (maxLuxInChart >= 10000 ? 74 : 62) : 48;
+  const pad = { top: 20, right: 20, bottom: 34, left: leftPad };
   const plotW = width - pad.left - pad.right;
   const plotH = height - pad.top - pad.bottom;
 
@@ -345,8 +347,8 @@ function renderChart() {
     unitLabel = "%";
   } else if (state.activeChart === "cahaya") {
     yMin = 0;
-    const maxLux = Math.max(...data.map((d) => d.cahaya), 500);
-    yMax = Math.ceil(maxLux / 500) * 500;
+    const stepLux = maxLuxInChart > 20000 ? 10000 : (maxLuxInChart > 5000 ? 2000 : 500);
+    yMax = Math.ceil(maxLuxInChart / stepLux) * stepLux;
     unitLabel = " lx";
   }
 
